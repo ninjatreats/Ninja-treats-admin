@@ -1,19 +1,21 @@
-# Ninja Treats Admin — Installable Web App
+NINJA TREATS ADMIN — GITHUB ROOT UPLOAD
 
-## Deploy
-Upload the contents of this folder to a static HTTPS host such as GitHub Pages or Netlify. Keep the folder structure intact:
-- `index.html`
-- `manifest.webmanifest`
-- `sw.js`
-- `icons/icon-192.png`
-- `icons/icon-512.png`
+Upload these six files directly into the ROOT of your GitHub Pages repository:
+- index.html
+- manifest.webmanifest
+- sw.js
+- icon-192.png
+- icon-512.png
+- README.txt (optional)
 
-The app must be served over HTTPS (or localhost) for PWA installation and offline caching. Opening `index.html` directly as a file will still let you use the editor, but will not enable installation.
+No icons/ folder is needed. The manifest and service worker already point to the root-level icon files.
 
-## Install on Android
-1. Open the deployed HTTPS website in Chrome on your phone.
-2. Open Chrome's three-dot menu.
-3. Tap **Install app** or **Add to Home screen**.
-4. Confirm. The home-screen icon will be named **Ninja Treats Admin**.
+IMPORTANT:
+1. Keep the filenames exactly as shown.
+2. Replace the existing index.html if it is the admin app's current file.
+3. Commit the files.
+4. Wait for GitHub Pages to deploy.
+5. Open the GitHub Pages HTTPS URL in Chrome on Android.
+6. Chrome menu > Install app / Add to Home screen.
 
-The menu editor stores its working draft in that browser's local storage. Export `menu.json` and update your customer-menu repository to publish changes; this admin app does not directly sync with the live menu.
+If your repository is a customer-facing menu website, do not overwrite its index.html. Instead, put this admin app in a separate repository or in a subfolder created through GitHub's web editor, and adjust the deployment path accordingly.
