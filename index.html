@@ -48,6 +48,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <header><div class="brandline"><div class="brandmark">🥷</div><div><h1>Ninja Treats</h1><p>Admin Menu Studio</p></div></div><div class="topmeta">Standalone menu management • Local browser storage</div></header>
 <main>
 <div class="notice"><b>Standalone admin app.</b> Edit prices and availability, and your draft is saved on this device. Export <b>menu.json</b> when ready, then upload it to your website repository to publish the changes. This app does not need a server or login.</div>
+<section class="output" id="cloudPanel" style="margin-top:14px">
+ <h2>GitHub Live Publishing</h2>
+ <p class="small">Connect to your main Ninja Treats menu repository through your secure Cloudflare Worker.</p>
+ <label class="small" for="workerUrl">Publisher API URL</label>
+ <input id="workerUrl" type="url" value="https://ninja-treats-publisher.order-ninjatreats.workers.dev/menu" style="width:100%;background:#0e1511;color:white;border:1px solid var(--line);padding:11px;border-radius:10px;margin:5px 0 10px">
+ <label class="small" for="adminKey">Admin publishing key</label>
+ <input id="adminKey" type="password" autocomplete="off" placeholder="Enter your Cloudflare ADMIN_KEY" style="width:100%;background:#0e1511;color:white;border:1px solid var(--line);padding:11px;border-radius:10px;margin:5px 0 10px">
+ <div class="actions"><button class="secondary" id="loadCloud">Load live menu</button><button id="publishCloud">Save &amp; Publish</button></div>
+ <div class="small" id="cloudStatus" aria-live="polite">Not connected. Enter your Admin publishing key to load or publish the live menu.</div>
+ <p class="small">The key is kept only in this browser tab's session storage. Never share it or add it to GitHub files.</p>
+</section>
+
 <div class="stats"><div class="stat"><b id="totalItems">—</b><span>Total menu items</span></div><div class="stat"><b id="availableItems">—</b><span>Available</span></div><div class="stat"><b id="hiddenItems">—</b><span>Unavailable</span></div></div>
 <div class="toolbar"><input id="search" type="search" placeholder="Search menu items…"><button class="secondary" id="importBtn">Import JSON</button><input class="fileinput" id="importFile" type="file" accept=".json,application/json"><button class="secondary" id="reset">Reset</button></div>
 <div id="menu"></div>
@@ -103,12 +115,29 @@ $('#importFile').addEventListener('change',async e=>{
  e.target.value='';
 });
 
+
+// GitHub live publishing through the authenticated Cloudflare Worker.
+const cloudUrl = () => $('#workerUrl').value.trim().replace(/\/$/, '');
+const cloudKey = () => $('#adminKey').value || sessionStorage.getItem('ninjaTreatsAdminKey') || '';
+function cloudMessage(message, isError=false) {
+ const el=$('#cloudStatus'); el.textContent=message; el.style.color=isError?'#f1a2a2':'var(--green)';
+}
+async function cloudRequest(method, body) {
+ const key=cloudKey(); if(!key) throw new Error('Enter your Cloudflare ADMIN_KEY first.');
+ const response=await fetch(cloudUrl(),{method,headers:{'Authorization':'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok) throw new Error((result.error||'Request failed')+(result.details?' — '+result.details:'')+' (HTTP '+response.status+')');
+ return result;
+}
+$('#loadCloud').addEventListener('click',async()=>{
+ try { const key=$('#adminKey').value.trim(); if(!key) throw new Error('Enter your Cloudflare ADMIN_KEY first.'); sessionStorage.setItem('ninjaTreatsAdminKey',key); cloudMessage('Connecting and loading live menu…'); const result=await cloudRequest('GET'); if(!result.menu||!Array.isArray(result.menu.categories)) throw new Error('Invalid menu structure returned by server.'); data=result.menu; saveDraft(); $('#result').value=''; render(); cloudMessage('Connected. Live menu loaded successfully from GitHub.'); } catch(e) { cloudMessage(e.message,true); }
+});
+$('#publishCloud').addEventListener('click',async()=>{
+ if(!confirm('Publish these menu changes to the live Ninja Treats customer website?')) return;
+ try { const key=$('#adminKey').value.trim(); if(!key) throw new Error('Enter your Cloudflare ADMIN_KEY first.'); sessionStorage.setItem('ninjaTreatsAdminKey',key); cloudMessage('Publishing menu to GitHub…'); const result=await cloudRequest('PUT',{menu:data}); cloudMessage('Published successfully. Commit: '+(result.commit||'created')+'. GitHub Pages may take a short time to deploy.'); } catch(e) { cloudMessage(e.message,true); }
+});
+try { const k=sessionStorage.getItem('ninjaTreatsAdminKey'); if(k) $('#adminKey').value=k; } catch(_) {}
+
 $('#search').addEventListener('input',render);
 $('#generate').addEventListener('click',generate);
-$('#copy').addEventListener('click',async()=>{if(!$('#result').value)generate();try{await navigator.clipboard.writeText($('#result').value);$('#message').textContent='Copied. You can now paste it into GitHub.';}catch(e){$('#result').select();document.execCommand('copy');$('#message').textContent='Copy attempted. If needed, long-press the selected text and choose Copy.';}});
-$('#download').addEventListener('click',()=>{if(!$('#result').value)generate();const blob=new Blob([$('#result').value],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='menu.json';a.click();URL.revokeObjectURL(a.href);});
-$('#reset').addEventListener('click',()=>{if(confirm('Discard all edits and restore the original menu data?')){data=structuredClone(ORIGINAL);try{localStorage.removeItem('ninjaTreatsMenuEditorDraft');}catch(e){}$('#result').value='';render();$('#message').textContent='Original menu restored.';}});
-try{const saved=localStorage.getItem('ninjaTreatsMenuEditorDraft');if(saved){const parsed=JSON.parse(saved);if(parsed&&Array.isArray(parsed.categories))data=parsed;}}catch(e){}
-render();
-</script>
-</body></html>
+$('#copy').addEventListener('click',async()=>{if(!$('#result').value)generate();try{await navigator.clipboard.writeText($('#result').value);$('#message').textContent='Copied. You can now paste it into GitHub.
